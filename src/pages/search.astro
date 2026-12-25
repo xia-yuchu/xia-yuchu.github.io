@@ -1,0 +1,82 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getPosts, plainText, postUrl } from '../lib/posts';
+import { profileDescription, projects, site, url } from '../site';
+import Icon from '../components/Icon.astro';
+
+const posts = await getPosts();
+const entries = [
+  ...posts.map(post => ({
+    title: post.data.title, href: postUrl(post), kind: post.data.category,
+    description: post.data.description, text: plainText(post),
+  })),
+  { title: '关于我', href: url('about/'), kind: '页面', description: profileDescription, text: site.name },
+  ...projects.map(p => ({ ...p, href: url(p.href), kind: '项目', text: '' })),
+];
+---
+<Layout page="search" title="站内搜索" description="搜索文章标题、分类、正文或项目。">
+  <div class="inner">
+    <h1>站内搜索</h1>
+    <div class="search panel" role="search">
+      <Icon name="search" size={23}/>
+      <input type="search" id="query" placeholder="搜索文章、分类或项目…" aria-label="搜索关键词" autocomplete="off" />
+    </div>
+    <p id="status" role="status">输入关键词，多个词用空格隔开。</p>
+    <ul>
+      {entries.map(entry => (
+        <li data-text={entry.text}>
+          <a href={entry.href}>
+            <h2>{entry.title}</h2>
+            <span>{entry.kind}</span>
+            <p>{entry.description}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Layout>
+<script>
+  const input = document.querySelector<HTMLInputElement>('#query')!;
+  const status = document.querySelector('#status')!;
+  const normalize = (text: string) => text.normalize('NFKC').toLowerCase();
+  const entries = Array.from(document.querySelectorAll<HTMLElement>('li[data-text]'), item => {
+    const summary = item.querySelector('p')!;
+    const text = item.dataset.text!;
+    return {
+      item, summary, description: summary.textContent, text,
+      body: normalize(text), index: normalize(item.innerText + ' ' + text),
+    };
+  });
+  function search() {
+    const terms = normalize(input.value).trim().split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const e of entries) {
+      e.item.hidden = !terms.every(t => e.index.includes(t));
+      if (e.item.hidden) continue;
+      count++;
+      const match = terms.find(t => e.body.includes(t));
+      if (match) {
+        const start = Math.max(0, e.body.indexOf(match) - 28);
+        const end = start + match.length + 65;
+        e.summary.textContent = (start > 0 ? '…' : '') + e.text.slice(start, end) + (end < e.text.length ? '…' : '');
+      } else e.summary.textContent = e.description;
+    }
+    status.textContent = !terms.length ? '输入关键词，多个词用空格隔开。'
+      : count ? '找到 ' + count + ' 条结果' : '没有找到匹配的内容，试试更短的关键词。';
+  }
+  input.addEventListener('input', search);
+  window.addEventListener('pageshow', search);
+  input.focus({ preventScroll: true });
+</script>
+<style>
+  .search { display: flex; align-items: center; gap: 12px; padding: 0 20px; margin-top: 28px; color: var(--muted); }
+  .search:focus-within { border-color: var(--accent); }
+  input { border: none; outline: none; background: none; color: var(--ink); height: 60px; min-width: 0; flex: 1; }
+  #status { margin: 15px 0; font-size: 14px; color: var(--muted); }
+  ul { padding: 0; list-style: none; }
+  li a { display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; align-items: center; padding: 23px 0; border-bottom: 1px solid var(--line); }
+  li a:hover { color: var(--link); }
+  h2 { font-size: 19px; }
+  li p { grid-column: 1/-1; color: var(--body); font-size: 15px; }
+  li span { color: var(--link); font-size: 14px; }
+</style>

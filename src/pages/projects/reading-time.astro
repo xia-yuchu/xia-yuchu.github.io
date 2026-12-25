@@ -1,0 +1,42 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Icon from '../../components/Icon.astro';
+import { url } from '../../site';
+---
+<Layout page="about" title="阅读时间计算器" description="在浏览器里统计字数、估算阅读时间。">
+  <div class="inner">
+    <a href={url('about/')} class="text-link"><Icon name="back" size={17}/> 我的项目</a>
+    <h1>阅读时间计算器</h1>
+    <p class="lead">每个汉字、英文单词或连续数字计一字，按每分钟 300 字估算。文字只在本页处理。</p>
+    <textarea class="panel" rows="9" aria-label="要统计的文字" placeholder="在这里输入或粘贴一段文字…" spellcheck="false" autocomplete="off"></textarea>
+    <div class="result">
+      <output aria-live="polite">共 0 字，约 0 分钟</output>
+      <button class="button" type="button" disabled>清空</button>
+    </div>
+  </div>
+</Layout>
+<script>
+  import { countWords, minutes } from '../../lib/text';
+  const input = document.querySelector('textarea')!;
+  const output = document.querySelector('output')!;
+  const reset = document.querySelector<HTMLButtonElement>('.result button')!;
+  function update() {
+    const count = countWords(input.value);
+    output.value = '共 ' + count + ' 字，约 ' + minutes(count) + ' 分钟';
+    reset.disabled = !input.value;
+  }
+  input.addEventListener('input', update);
+  reset.addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  update();
+</script>
+<style>
+  h1 { margin-top: 24px; }
+  textarea { display: block; width: 100%; resize: vertical; margin-block: 26px 16px; padding: 18px; line-height: 1.9; }
+  .result { display: flex; align-items: center; justify-content: space-between; }
+  .button { height: 38px; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>

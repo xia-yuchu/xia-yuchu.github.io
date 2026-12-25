@@ -1,0 +1,143 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { categories, site, url } from '../site';
+import { getPosts, postUrl } from '../lib/posts';
+import Icon from '../components/Icon.astro';
+import PostMeta from '../components/PostMeta.astro';
+
+const posts = await getPosts();
+const filters = ['全部', ...categories];
+const limit = 5;
+const counts = new Map<string, number>();
+const latest = posts.filter(({ data }) => {
+  const count = (counts.get(data.category) ?? 0) + 1;
+  counts.set(data.category, count);
+  return count <= limit;
+});
+---
+<Layout page="home">
+  <section class="hero" aria-label="个人简介">
+    <div class="intro">
+      <h1>你好，我是<span>{site.name}<svg viewBox="0 0 134 16" preserveAspectRatio="none" aria-hidden="true"><path d="M3 13Q46 -2 113 6Q131 9 132 12C110 9 59 7 6 16Q0 16 3 13" fill="currentColor"/></svg></span></h1>
+      <p>{site.bio}</p>
+      <div class="actions">
+        <a class="button primary" href={url('about/')}>关于我 <Icon name="right" size={18}/></a>
+        <a class="button feed" href={url('rss.xml')}><Icon name="rss" size={18}/> RSS 订阅</a>
+      </div>
+    </div>
+    <div class="landscape" role="img" aria-label="戴着橙色围巾的猫坐在山崖边，望着湖面上的帆船"></div>
+  </section>
+
+  <section class="latest" aria-labelledby="heading" data-limit={limit}>
+    <div class="section-head">
+      <h2 id="heading">最新文章</h2>
+      <div class="filters" role="group" aria-label="按分类筛选文章">
+        {filters.map((name, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} data-category={i ? name : ''}>{name}</button>)}
+      </div>
+    </div>
+    <div class="entries" aria-live="polite">
+      {latest.map((post,index) => (
+        <article class="panel" data-category={post.data.category} hidden={index >= limit}>
+          <a href={postUrl(post)} class="post-link">
+            {post.data.cover && <img src={url('images/' + post.data.cover)} width="560" height="320" alt="" loading={index === 0 ? 'eager' : 'lazy'} />}
+            <div class="summary">
+              <PostMeta post={post}/>
+              <h3>{post.data.title}</h3>
+              <p>{post.data.description}</p>
+              <span class="text-link">阅读全文 <Icon name="right" size={17}/></span>
+            </div>
+          </a>
+        </article>
+      ))}
+      <p class="empty panel" hidden={posts.length > 0}>这里还没有文章。</p>
+    </div>
+    {posts.length > limit && <a class="text-link archive" href={url('archive/')}>查看全部文章 <Icon name="right" size={17}/></a>}
+  </section>
+</Layout>
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.filters button');
+  const cards = document.querySelectorAll<HTMLElement>('.entries article');
+  const empty = document.querySelector<HTMLElement>('.entries .empty')!;
+  const limit = Number(document.querySelector<HTMLElement>('.latest')!.dataset.limit);
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      for (const item of buttons) item.setAttribute('aria-pressed', String(button === item));
+      const category = button.dataset.category;
+      let shown = 0;
+      for (const card of cards) {
+        card.hidden = (!!category && category !== card.dataset.category) || shown >= limit;
+        if (!card.hidden) shown++;
+      }
+      empty.hidden = shown > 0;
+      empty.textContent = category ? '「' + category + '」还没有文章。' : '这里还没有文章。';
+    });
+  }
+</script>
+<style>
+  .hero { display: grid; align-items: center; grid-template-columns: 42% 58%; padding: 26px 0 43px; }
+  .intro { z-index: 1; padding-left: 6px; }
+  h1 { font-size: clamp(40px, 4.25vw, 56px); font-weight: 800; line-height: 1.36; letter-spacing: -.04em; }
+  h1 span { color: var(--accent); display: inline-block; position: relative; margin-left: .11em; }
+  h1 svg { position: absolute; width: 111%; height: .23em; bottom: -.12em; left: -4%; }
+  .intro p { margin-top: 23px; font-size: clamp(17px, 1.55vw, 20px); color: var(--body); }
+  .actions { display: flex; gap: 14px; margin-top: 31px; }
+  .feed { background: var(--card); border-color: color-mix(in srgb, var(--line) 85%, var(--body)); gap: 8px; }
+  .feed :global(svg) { color: var(--accent); stroke-width: 2.3; }
+  .landscape {
+    width: 109%; margin-left: -5%; aspect-ratio: 1.8;
+    background: url('../assets/lake.webp') center / contain no-repeat;
+    mask-image: radial-gradient(ellipse 66% 61% at 50% 49%, black 58%, transparent 99%),
+      linear-gradient(90deg, transparent, black 6% 94%, transparent),
+      linear-gradient(0deg, transparent, black 9% 94%, transparent);
+    mask-composite: intersect;
+  }
+  :global([data-theme="dark"]) .landscape { background-image: url('../assets/night.webp'); }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 17px; margin-bottom: 22px; }
+  .filters { display: flex; gap: 5px; }
+  .filters button { padding: 6px 16px; font-size: 15px; line-height: 1.6; color: var(--body); border-radius: 22px; }
+  .filters button:hover { background: var(--soft); }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+  .entries { display: grid; gap: 22px; }
+  .post-link { display: flex; align-items: center; gap: clamp(22px, 2.6vw, 36px); padding: 18px; border-radius: inherit; }
+  .post-link img { width: 31%; aspect-ratio: 1.75; height: auto; object-fit: cover; border-radius: 12px; align-self: stretch; }
+  .summary { padding: 5px 14px 5px 0; }
+  .summary:first-child { margin-left: 12px; }
+  h3 { font-size: clamp(21px, 2vw, 26px); letter-spacing: -.02em; margin: 12px 0 7px; }
+  .summary p { font-size: 16px; color: var(--body); }
+  .summary .text-link { margin-top: 17px; font-weight: 600; color: var(--link); }
+  article:hover { border-color: color-mix(in srgb, var(--line) 64%, var(--accent)); }
+  article:hover h3 { color: var(--link); }
+  .empty { color: var(--muted); padding: 70px 10px; text-align: center; }
+  .archive { margin: 24px auto; display: flex; width: fit-content; }
+  @media (max-width: 980px) {
+    .hero { padding-block: 36px 46px; }
+    .button { height: 43px; padding-inline: 17px; font-size: 14px; }
+    .actions { gap: 10px; margin-top: 25px; }
+    .intro { padding-left: 0; }
+    .filters button { padding-inline: 12px; }
+    .post-link img { width: 34%; }
+  }
+  @media (max-width: 780px) {
+    h1 { font-size: 5vw; }
+    .intro p { margin-top: 17px; font-size: 16px; }
+    .button { height: 40px; padding-inline: 15px; }
+    .summary p { font-size: 15px; }
+    .post-link { gap: 18px; padding: 14px; }
+  }
+  @media (max-width: 680px) {
+    .hero { display: flex; flex-direction: column; padding: 37px 0 26px; }
+    .intro { text-align: center; }
+    h1 { font-size: clamp(34px, 9.4vw, 44px); }
+    .intro p { margin-top: 15px; font-size: 16px; }
+    .actions { justify-content: center; margin-top: 18px; gap: 12px; }
+    .landscape { width: min(107%, 470px); margin: 14px 0 0; }
+    .section-head { align-items: start; flex-direction: column; margin-bottom: 17px; gap: 13px; }
+    .filters { gap: 2px; width: 100%; justify-content: space-between; max-width: 380px; }
+    .filters button { font-size: 14px; padding: 5px clamp(8px, 3vw, 14px); }
+    .post-link { display: block; padding: 12px; }
+    .post-link img { width: 100%; aspect-ratio: 2; }
+    .summary { padding: 18px 6px 8px; }
+    .summary:first-child { margin-left: 0; }
+    .summary .text-link { font-size: 14px; margin-top: 12px; }
+  }
+</style>

@@ -1,0 +1,90 @@
+---
+import { profileDescription, site, url } from '../site';
+import Icon from '../components/Icon.astro';
+import '../styles/global.css';
+
+interface Props {
+  page: 'home' | 'archive' | 'about' | 'search';
+  title?: string;
+  description?: string;
+}
+const { page, title, description = profileDescription } = Astro.props;
+const nav = [
+  { page: 'home', title: '首页', href: url() },
+  { page: 'archive', title: '归档', href: url('archive/') },
+  { page: 'about', title: '关于', href: url('about/') },
+];
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? title + ' · ' + site.title : site.title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" type="image/svg+xml" href={url('favicon.svg')} />
+    <link rel="alternate" type="application/rss+xml" title={site.title} href={url('rss.xml')} />
+    <script is:inline>
+      let preferred;
+      try { preferred = localStorage.getItem('theme'); } catch {}
+      document.documentElement.dataset.theme = preferred ||
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+  </head>
+  <body id="top">
+    <a href="#main" class="skip">跳到正文</a>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a class="brand" href={url()}>
+          <svg viewBox="0 0 48 38" aria-hidden="true" width="43" height="36" fill="currentColor">
+            <circle cx="33" cy="10" r="7" fill="var(--accent)"/>
+            <path d="M1 33 16.4 7.5q1.9-3 3.8.1L29 22l3.1-4.6q1.7-2.5 3.7 0L47 33H35l-1.2-2.4-5.2-1.4-5.9-8.5-2.6 1.7-2-6.5L8 33Z"/>
+            <path d="m11 33 6.7-12 1.4 5.1 2.5-2L28 33Z"/>
+          </svg>
+          {site.title}
+        </a>
+        <nav aria-label="主导航">
+          {nav.map(item => <a href={item.href} aria-current={item.page === page ? 'page' : undefined}>{item.title}</a>)}
+        </nav>
+        <div class="tools">
+          <a class="icon-button" id="search-link" href={url('search/')} title="站内搜索 (/)" aria-label="站内搜索" aria-current={page === 'search' ? 'page' : undefined}><Icon name="search" size={22}/></a>
+          <button class="icon-button" id="theme" type="button" aria-label="切换深色模式">
+            <span class="light-only"><Icon name="moon" size={22}/></span>
+            <span class="dark-only"><Icon name="sun" size={22}/></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main">
+      <slot />
+    </main>
+    <footer class="wrap site-footer">
+      <span>© {new Date().getFullYear()} {site.title}</span>
+      <a href="#top">回到顶部 <Icon name="up" size={16}/></a>
+    </footer>
+    <script>
+      const root = document.documentElement;
+      const toggle = document.querySelector<HTMLButtonElement>('#theme')!;
+      function setLabel() {
+        const label = root.dataset.theme === 'dark' ? '切换浅色模式' : '切换深色模式';
+        toggle.title = label;
+        toggle.setAttribute('aria-label', label);
+      }
+      setLabel();
+      toggle.addEventListener('click', () => {
+        root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('theme', root.dataset.theme); } catch {}
+        setLabel();
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+        if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]')) return;
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>('#query');
+        if (search) search.focus();
+        else document.querySelector<HTMLAnchorElement>('#search-link')!.click();
+      });
+    </script>
+  </body>
+</html>

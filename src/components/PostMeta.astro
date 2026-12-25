@@ -1,0 +1,23 @@
+---
+import Icon from './Icon.astro';
+import { dateLabel, isoDate, readingTime, type Post } from '../lib/posts';
+interface Props { post: Post }
+const { post } = Astro.props;
+---
+<div class="meta">
+  <span class="category">{post.data.category}</span>
+  <time datetime={isoDate(post.data.date)}><Icon name="calendar" size={16}/>{dateLabel(post.data.date)}</time>
+  <span><Icon name="clock" size={16}/>{readingTime(post)} 分钟阅读</span>
+</div>
+<style>
+  .meta, span, time { display: flex; align-items: center; }
+  .meta { gap: 18px; flex-wrap: wrap; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  span, time { gap: 6px; }
+  .category { background: var(--tint); color: var(--link); padding: 4px 11px; font-weight: 600; border-radius: 7px; font-size: 13px; }
+  @media (max-width: 600px) {
+    .meta { font-size: 12px; gap: 11px; }
+    span, time { gap: 4px; }
+    .category { font-size: 12px; padding: 3px 8px; }
+    .meta :global(svg) { width: 14px; }
+  }
+</style>
